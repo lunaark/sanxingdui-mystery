@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>三星堆面具之谜</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap');
+:root {
+  --bg:#0a0c0f;
+  --panel:#141820;
+  --panel-light:#1c2230;
+  --gold:#c99044;
+  --gold-bright:#e2a85a;
+  --gold-dim:rgba(201,144,68,.25);
+  --bronze:#8a6d3b;
+  --text:#d4c9b8;
+  --text-dim:#8a8070;
+  --accent:#4a9a7a;
+  --danger:#b85450;
+  --border:rgba(201,144,68,.15);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:"Noto Serif SC","Songti SC",Georgia,serif;overflow:hidden}
+.stage{position:fixed;inset:0;overflow:hidden}
+.scene{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .8s ease}
+.scene.active{opacity:1;pointer-events:auto}
+
+/* ===== 主菜单 ===== */
+.scene-menu{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a1c24 0%,#0a0c0f 70%)}
+.menu-title{font-size:clamp(28px,6vw,48px);font-weight:700;color:var(--gold);letter-spacing:6px;text-shadow:0 0 40px rgba(201,144,68,.3);margin-bottom:8px}
+.menu-subtitle{font-size:clamp(14px,3vw,18px);color:var(--text-dim);letter-spacing:3px;margin-bottom:50px}
+.menu-mask{width:clamp(160px,35vw,240px);height:clamp(160px,35vw,240px);margin-bottom:40px;border-radius:50%;border:2px solid var(--gold-dim);display:flex;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(201,144,68,.08) 0%,transparent 70%);animation:maskPulse 3s ease-in-out infinite;overflow:hidden}
+@keyframes maskPulse{0%,100%{box-shadow:0 0 30px rgba(201,144,68,.15)}50%{box-shadow:0 0 60px rgba(201,144,68,.3)}}
+.menu-mask svg{width:60%;height:60%;fill:var(--gold);opacity:.7}
+.btn-start{padding:14px 48px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:inherit;font-size:16px;letter-spacing:4px;cursor:pointer;transition:all .3s;border-radius:2px}
+.btn-start:hover{background:var(--gold);color:var(--bg)}
+.menu-hint{position:absolute;bottom:30px;font-size:12px;color:var(--text-dim);letter-spacing:1px}
+
+/* ===== 调查场景 ===== */
+.scene-investigation{display:flex;flex-direction:column;height:100%}
+.top-bar{height:52px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;z-index:10}
+.top-bar .case-title{font-size:14px;color:var(--gold);letter-spacing:2px;flex:1}
+.progress-dots{display:flex;gap:6px}
+.progress-dot{width:10px;height:10px;border-radius:50%;background:var(--panel-light);border:1px solid var(--border);transition:all .3s}
+.progress-dot.found{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px rgba(201,144,68,.4)}
+.progress-dot.current{border-color:var(--gold-bright);animation:dotPulse 1.5s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{box-shadow:0 0 4px rgba(201,144,68,.3)}50%{box-shadow:0 0 12px rgba(201,144,68,.6)}}
+
+.main-area{flex:1;display:flex;overflow:hidden;position:relative}
+
+/* 3D 视图 */
+.viewer-panel{flex:1;position:relative;min-width:0}
+#viewer-canvas{width:100%;height:100%;display:block;cursor:grab}
+#viewer-canvas:active{cursor:grabbing}
+.viewer-hint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text-dim);background:rgba(10,12,15,.8);padding:6px 16px;border-radius:20px;pointer-events:none;transition:opacity .5s}
+.hotspot{position:absolute;width:28px;height:28px;border-radius:50%;border:2px solid var(--gold);background:rgba(201,144,68,.15);cursor:pointer;transform:translate(-50%,-50%);transition:all .3s;z-index:5;animation:hotspotGlow 2s ease-in-out infinite}
+.hotspot:hover{background:rgba(201,144,68,.4);transform:translate(-50%,-50%) scale(1.2)}
+.hotspot.discovered{border-color:var(--accent);background:rgba(74,154,122,.2);animation:none}
+@keyframes hotspotGlow{0%,100%{box-shadow:0 0 8px rgba(201,144,68,.3)}50%{box-shadow:0 0 20px rgba(201,144,68,.5)}}
+
+/* 侧边信息面板 */
+.info-panel{width:340px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;transition:transform .3s}
+.info-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0}
+.info-tab{flex:1;padding:12px 8px;text-align:center;font-size:13px;color:var(--text-dim);cursor:pointer;border-bottom:2px solid transparent;transition:all .3s;letter-spacing:1px}
+.info-tab.active{color:var(--gold);border-bottom-color:var(--gold)}
+.info-tab .tab-badge{display:inline-block;background:var(--danger);color:#fff;font-size:10px;padding:1px 5px;border-radius:8px;margin-left:4px;vertical-align:top}
+.info-content{flex:1;overflow-y:auto;padding:16px;scrollbar-width:thin;scrollbar-color:var(--gold-dim) transparent}
+.info-content::-webkit-scrollbar{width:4px}
+.info-content::-webkit-scrollbar-thumb{background:var(--gold-dim);border-radius:2px}
+
+/* 线索卡片 */
+.clue-card{background:var(--panel-light);border:1px solid var(--border);border-radius:6px;padding:14px;margin-bottom:12px;transition:all .3s;cursor:default}
+.clue-card.new{border-color:var(--gold);animation:clueNew .6s ease}
+@keyframes clueNew{0%{transform:translateY(10px);opacity:0}100%{transform:translateY(0);opacity:1}}
+.clue-card .clue-tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:3px;margin-bottom:8px;letter-spacing:1px}
+.clue-tag.physical{background:rgba(201,144,68,.15);color:var(--gold)}
+.clue-tag.document{background:rgba(74,154,122,.15);color:var(--accent)}
+.clue-tag.testimony{background:rgba(184,84,80,.15);color:var(--danger)}
+.clue-card h4{font-size:14px;color:var(--text);margin-bottom:6px;font-weight:600}
+.clue-card p{font-size:13px;color:var(--text-dim);line-height:1.7}
+
+/* 假说面板 */
+.hypothesis-card{background:var(--panel-light);border:1px solid var(--border);border-radius:6px;padding:14px;margin-bottom:12px}
+.hypothesis-card h4{font-size:14px;color:var(--text);margin-bottom:6px;font-weight:600;display:flex;align-items:center;gap:8px}
+.hypothesis-card p{font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:10px}
+.hypo-meter{height:4px;background:var(--panel);border-radius:2px;overflow:hidden;margin-bottom:6px}
+.hypo-meter-fill{height:100%;border-radius:2px;transition:width .6s ease;background:var(--gold)}
+.hypo-meter-label{font-size:11px;color:var(--text-dim)}
+.hypo-evidence{font-size:12px;color:var(--text-dim);margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.hypo-evidence span{color:var(--gold)}
+
+/* 笔记面板 */
+.notebook-entry{padding:12px 0;border-bottom:1px solid var(--border)}
+.notebook-entry:last-child{border-bottom:none}
+.notebook-entry .nb-time{font-size:11px;color:var(--text-dim);margin-bottom:4px}
+.notebook-entry p{font-size:13px;line-height:1.7}
+
+/* 底部操作栏 */
+.action-bar{height:56px;background:var(--panel);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:center;gap:12px;padding:0 16px;flex-shrink:0}
+.btn-action{padding:8px 24px;border:1px solid var(--border);background:var(--panel-light);color:var(--text);font-family:inherit;font-size:13px;cursor:pointer;border-radius:4px;transition:all .3s;letter-spacing:1px}
+.btn-action:hover{border-color:var(--gold);color:var(--gold)}
+.btn-action.primary{background:var(--gold);color:var(--bg);border-color:var(--gold)}
+.btn-action.primary:hover{background:var(--gold-bright)}
+.btn-action:disabled{opacity:.4;cursor:not-allowed}
+
+/* 对话弹窗 */
+.dialog-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .3s}
+.dialog-overlay.active{opacity:1;pointer-events:auto}
+.dialog-box{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:24px;max-width:480px;width:90%;max-height:80vh;overflow-y:auto}
+.dialog-box h3{font-size:18px;color:var(--gold);margin-bottom:16px;letter-spacing:2px}
+.dialog-box p{font-size:14px;line-height:1.8;margin-bottom:12px}
+.dialog-choices{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.dialog-choice{padding:12px 16px;background:var(--panel-light);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-family:inherit;font-size:13px;color:var(--text);text-align:left;transition:all .3s;line-height:1.6}
+.dialog-choice:hover{border-color:var(--gold);color:var(--gold)}
+.dialog-choice.correct{border-color:var(--accent);background:rgba(74,154,122,.1);color:var(--accent)}
+.dialog-choice.wrong{border-color:var(--danger);background:rgba(184,84,80,.1);color:var(--danger)}
+
+/* 结局 */
+.scene-ending{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a1c24 0%,#0a0c0f 70%);padding:40px 20px;text-align:center}
+.ending-rank{font-size:clamp(60px,15vw,100px);color:var(--gold);font-weight:700;text-shadow:0 0 60px rgba(201,144,68,.4);margin-bottom:8px}
+.ending-title{font-size:clamp(20px,5vw,28px);color:var(--text);letter-spacing:3px;margin-bottom:30px}
+.ending-stats{display:flex;gap:30px;margin-bottom:40px}
+.ending-stat{text-align:center}
+.ending-stat .stat-num{font-size:28px;color:var(--gold);font-weight:700}
+.ending-stat .stat-label{font-size:12px;color:var(--text-dim);margin-top:4px}
+.ending-summary{max-width:500px;font-size:14px;color:var(--text-dim);line-height:1.9;margin-bottom:40px;text-align:left}
+.ending-summary h4{color:var(--gold);margin-bottom:8px;letter-spacing:2px}
+.ending-summary p{margin-bottom:12px}
+.btn-restart{padding:12px 40px;background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:inherit;font-size:15px;letter-spacing:3px;cursor:pointer;transition:all .3s;border-radius:2px}
+.btn-restart:hover{background:var(--gold);color:var(--bg)}
+
+/* 移动端适配 */
+@media(max-width:768px){
+  .main-area{flex-direction:column}
+  .viewer-panel{height:45%}
+  .info-panel{width:100%;height:55%;border-left:none;border-top:1px solid var(--border)}
+  .info-panel.collapsed{transform:translateY(calc(100% - 44px))}
+  .mobile-toggle{display:block;position:absolute;top:-36px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--border);border-bottom:none;padding:4px 20px;border-radius:6px 6px 0 0;color:var(--text-dim);font-size:12px;cursor:pointer}
+}
+@media(min-width:769px){
+  .mobile-toggle{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+<!-- 场景一：主菜单 -->
+<div class="scene scene-menu active" id="scene-menu">
+  <div class="menu-mask">
+    <img src="data:image/jpeg;base64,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" style="width:110%;height:110%;object-fit:cover;filter:sepia(0.2) brightness(0.85) contrast(1.1);" alt="三星堆面具">
+  </div>
+  <div class="menu-title">三星堆面具之谜</div>
+  <div class="menu-subtitle">谁戴过这张三千年前的面具？</div>
+  <button class="btn-start" onclick="startGame()">开始调查</button>
+  <div class="menu-hint">一段关于青铜面具的考古解谜</div>
+</div>
+
+<!-- 场景二：调查 -->
+<div class="scene scene-investigation" id="scene-investigation">
+  <div class="top-bar">
+    <div class="case-title">案件：青铜面具身份调查</div>
+    <div class="progress-dots" id="progress-dots"></div>
+    <div style="font-size:12px;color:var(--text-dim)" id="score-display">线索 0/6</div>
+  </div>
+  <div class="main-area">
+    <div class="viewer-panel">
+      <canvas id="viewer-canvas"></canvas>
+      <div class="viewer-hint" id="viewer-hint">拖拽旋转面具 · 点击金色光点发现线索</div>
+      <div id="hotspots-container"></div>
+    </div>
+    <div class="info-panel" id="info-panel">
+      <span class="mobile-toggle" onclick="togglePanel()">▲ 线索面板</span>
+      <div class="info-tabs">
+        <div class="info-tab active" data-tab="clues" onclick="switchTab('clues')">线索 <span class="tab-badge" id="clue-count">0</span></div>
+        <div class="info-tab" data-tab="hypotheses" onclick="switchTab('hypotheses')">假说</div>
+        <div class="info-tab" data-tab="notebook" onclick="switchTab('notebook')">笔记</div>
+      </div>
+      <div class="info-content" id="info-content"></div>
+    </div>
+  </div>
+  <div class="action-bar">
+    <button class="btn-action" onclick="openArchaeologistNote()">考古笔记</button>
+    <button class="btn-action" onclick="openExpertDialog()">咨询专家</button>
+    <button class="btn-action primary" id="btn-conclude" onclick="openConclusion()" disabled>提交结论</button>
+  </div>
+</div>
+
+<!-- 场景三：结局 -->
+<div class="scene scene-ending" id="scene-ending">
+  <div class="ending-rank" id="ending-rank"></div>
+  <div class="ending-title" id="ending-title"></div>
+  <div class="ending-stats" id="ending-stats"></div>
+  <div class="ending-summary" id="ending-summary"></div>
+  <button class="btn-restart" onclick="restartGame()">重新调查</button>
+</div>
+
+<!-- 对话弹窗 -->
+<div class="dialog-overlay" id="dialog-overlay">
+  <div class="dialog-box" id="dialog-box"></div>
+</div>
+
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ===== 游戏数据 =====
+const CLUES = [
+  { id:'eyes', hotspot:{x:48,y:32}, tag:'physical', tagLabel:'实物特征', title:'纵目：极度夸张的眼睛', text:'面具双眼呈圆柱状向外凸出约16厘米，远超正常人类面部比例。这不是写实造型，而是刻意的夸张表达——在古蜀文化中，"纵目"可能象征着超越凡人的神圣视力，能看见常人看不见的事物。', hypoEffect:{god:2,king:0,ancestor:1} },
+  { id:'ears', hotspot:{x:72,y:38}, tag:'physical', tagLabel:'实物特征', title:'阔耳：向两侧展开的巨大耳朵', text:'面具双耳向两侧大幅展开，比例远超人类。在商周时期的祭祀文化中，"圣听"是神灵或先知的标志——能听到天地之间的声音。耳朵的造型与纵目呼应，共同构成"千里眼、顺风耳"的神性表达。', hypoEffect:{god:2,king:0,ancestor:1} },
+  { id:'nose', hotspot:{x:50,y:48}, tag:'physical', tagLabel:'实物特征', title:'鹰钩鼻与高鼻梁', text:'面具拥有挺拔的高鼻梁，鼻尖略呈鹰钩状。这种面部特征与中原地区商周青铜器上的人面纹明显不同。有学者认为这反映了古蜀人独特的审美或族群特征，也有人认为这是对某种鸟类（可能是神鸟）的拟态。', hypoEffect:{god:1,king:1,ancestor:2} },
+  { id:'material', hotspot:{x:30,y:55}, tag:'document', tagLabel:'考古报告', title:'青铜成分分析报告', text:'经检测，面具含铜85%、锡10%、铅5%，铸造工艺采用范铸法。表面原有贴金箔痕迹，部分残留可见。如此大型的青铜器（宽138cm）需要极高的冶炼技术和大量资源，绝非普通部落能够制作——这是国家级别的力量。', hypoEffect:{god:1,king:2,ancestor:1} },
+  { id:'context', hotspot:{x:25,y:35}, tag:'document', tagLabel:'考古报告', title:'出土环境：祭祀坑', text:'1986年，四川广汉三星堆遗址二号祭祀坑出土。面具与大量象牙、玉器、金杖一同被焚烧后掩埋。这种"燎祭"仪式在商周时期用于沟通天神——将贵重物品焚烧，以烟气上达天界。面具是仪式的核心法器。', hypoEffect:{god:2,king:1,ancestor:1} },
+  { id:'goldmask', hotspot:{x:58,y:25}, tag:'testimony', tagLabel:'学者观点', title:'金面罩的秘密', text:'部分三星堆面具外覆金面罩。在世界各古文明中，金面罩通常与"不朽"和"神圣"关联——埃及法老的黄金面具是为了让灵魂永恒。三星堆的金面罩可能同样暗示：佩戴者（或面具所代表的对象）具有超越生死的属性。', hypoEffect:{god:2,king:1,ancestor:2} }
+];
+
+const HYPOTHESES = [
+  { id:'god', name:'神灵面具说', desc:'面具是古蜀人心目中神灵的形象——纵目代表天眼，阔耳代表圣听，这是一张"神的脸"。祭祀时将神灵形象高高立起，让信众仰望膜拜。', evidence:[], score:0 },
+  { id:'king', name:'蜀王形象说', desc:'面具是古蜀国国王的权力象征。《华阳国志》记载蜀王蚕丛"其目纵"，面具可能是历代蜀王的神化形象，用于王权合法性的宣示。', evidence:[], score:0 },
+  { id:'ancestor', name:'先祖崇拜说', desc:'面具代表古蜀人的始祖——半人半神的部族始祖。鹰钩鼻暗示鸟图腾崇拜，纵目和阔耳是始祖超人能力的表达，面具在祭祀中用于"请祖先归来"。', evidence:[], score:0 }
+];
+
+const EXPERT_DIALOGS = [
+  { speaker:'考古学家 陈德安', avatar:'🔬', text:'我在二号坑亲手清理出这件面具。它被砸碎后焚烧，再整齐掩埋——这不是废弃，而是一套严格的祭祀程序。古人相信器物焚烧后的烟气能上达天界。', question:'陈老师，您认为面具被砸碎焚烧说明什么？', choices:[
+    { text:'说明面具是一次性祭祀用品，用完即毁', correct:false, feedback:'不完全准确。面具制作极其精良，不太可能是一次性用品。焚烧是"燎祭"仪式的一部分，目的是将圣物送往天界，而非简单丢弃。' },
+    { text:'说明面具承载了极高的神圣性，焚毁是将其"送回"神界', correct:true, feedback:'正确。越珍贵的器物被焚烧，越能体现祭祀的诚意。这也暗示面具所代表的对象具有神性——你不会焚毁一个普通人的面具送往天界。', score:15 },
+    { text:'可能是战争中被敌人故意破坏的', correct:false, feedback:'考古证据不支持这个推断。掩埋的方式非常整齐有序，象牙排列规整，这是精心组织的仪式行为，不是破坏现场。' }
+  ]},
+  { speaker:'神话学家 叶舒宪', avatar:'📖', text:'《山海经》里有一个细节常被忽略：烛龙，"直目正乘"——眼睛是竖着的、向前突出的。而三星堆面具的纵目，恰恰是这种"直目"形象的青铜化表达。', question:'叶教授，纵目造型和文献中的记载有什么关联？', choices:[
+    { text:'《华阳国志》说蜀王蚕丛"其目纵"，面具就是蚕丛的肖像', correct:false, feedback:'这是一种可能的解读，但"其目纵"也可能是后人对面具的追溯性描述——先有面具，后有传说。蚕丛是否真实存在仍有争议。', score:5 },
+    { text:'纵目是多种文献共同指向的"神灵视觉"符号，不限于某一个人', correct:true, feedback:'精辟。《山海经》的烛龙、《华阳国志》的蚕丛、古蜀神话中的"天眼"——多条线索汇聚到同一个意象：超凡的视觉能力。面具是这个信仰体系的物质载体。', score:15 },
+    { text:'可能是外来文明的影响，比如西亚或埃及的面具传统', correct:false, feedback:'目前没有直接证据支持三星堆与西亚文明的联系。面具的铸造工艺和艺术风格在全球范围内独一无二，更可能是本土文化的独立发展。' }
+  ]}
+];
+
+const ARCHAEOLOGIST_NOTES = [
+  { time:'1929年', text:'四川广汉农民燕道诚在清理水沟时偶然发现玉石器。此后数十年间，零星发掘，未引起足够重视。' },
+  { time:'1986年7月', text:'砖厂工人取土时挖出一号祭祀坑，出土铜器、玉器、金器等数百件。仅一个月后，二号坑被发现——更大、更震撼。' },
+  { time:'1986年8月', text:'二号坑清理。大型青铜面具、青铜神树、金杖、大量象牙……每一件都颠覆了"中原中心论"。三千年前的长江上游，存在着一个高度发达的文明。' },
+  { time:'2021年', text:'三星堆遗址新发现6个祭祀坑，出土金面具残片、青铜神坛、玉琮等重要文物。三星堆的秘密远未揭开。' }
+];
+
+// ===== 游戏状态 =====
+let discoveredClues = [];
+let totalScore = 0;
+let expertAsked = 0;
+let notebookEntries = [];
+let currentTab = 'clues';
+let threeScene, camera, renderer, controls, maskModel;
+let hotspotElements = [];
+
+// ===== Three.js 初始化 =====
+function initThree() {
+  const canvas = document.getElementById('viewer-canvas');
+  const rect = canvas.parentElement.getBoundingClientRect();
+
+  threeScene = new THREE.Scene();
+  threeScene.background = new THREE.Color(0x0a0c0f);
+
+  camera = new THREE.PerspectiveCamera(45, rect.width / rect.height, 0.1, 100);
+  camera.position.set(0, 0.5, 3);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(rect.width, rect.height);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.8;
+
+  const ambientLight = new THREE.AmbientLight(0xfff5e6, 1.2);
+  threeScene.add(ambientLight);
+
+  const spotLight = new THREE.SpotLight(0xffd699, 3, 20, Math.PI / 3, 0.4);
+  spotLight.position.set(2, 3, 4);
+  spotLight.castShadow = true;
+  threeScene.add(spotLight);
+
+  const frontLight = new THREE.DirectionalLight(0xffeedd, 1.5);
+  frontLight.position.set(0, 1, 5);
+  threeScene.add(frontLight);
+
+  const fillLight = new THREE.DirectionalLight(0x8ab4f8, 0.8);
+  fillLight.position.set(-3, 2, -1);
+  threeScene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0xc99044, 1.0);
+  rimLight.position.set(0, 2, -3);
+  threeScene.add(rimLight);
+
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.minDistance = 1.5;
+  controls.maxDistance = 5;
+  controls.target.set(0, 0.3, 0);
+
+  const loader = new GLTFLoader();
+  loader.load(
+    'assets/sanxingdui-3-mask.glb',
+    (gltf) => {
+      maskModel = gltf.scene;
+      const box = new THREE.Box3().setFromObject(maskModel);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z);
+      const scale = 2 / maxDim;
+      maskModel.scale.setScalar(scale);
+      maskModel.position.sub(center.multiplyScalar(scale));
+      maskModel.position.y += 0.3;
+      threeScene.add(maskModel);
+      createHotspots();
+    },
+    undefined,
+    (err) => {
+      console.warn('GLB load failed, using placeholder');
+      const geo = new THREE.TorusKnotGeometry(0.6, 0.2, 100, 16);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x8a6d3b, metalness: 0.8, roughness: 0.3 });
+      maskModel = new THREE.Mesh(geo, mat);
+      maskModel.position.y = 0.3;
+      threeScene.add(maskModel);
+      createHotspots();
+    }
+  );
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    updateHotspotPositions();
+    renderer.render(threeScene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    const r = canvas.parentElement.getBoundingClientRect();
+    camera.aspect = r.width / r.height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(r.width, r.height);
+  });
+}
+
+// ===== 热点系统 =====
+function createHotspots() {
+  const container = document.getElementById('hotspots-container');
+  CLUES.forEach(clue => {
+    const el = document.createElement('div');
+    el.className = 'hotspot';
+    el.dataset.id = clue.id;
+    el.title = '点击调查';
+    el.onclick = () => discoverClue(clue.id);
+    container.appendChild(el);
+    hotspotElements.push({ el, clue });
+  });
+  updateHotspotPositions();
+}
+
+function updateHotspotPositions() {
+  const panel = document.querySelector('.viewer-panel');
+  if (!panel) return;
+  const rect = panel.getBoundingClientRect();
+  hotspotElements.forEach(({ el, clue }) => {
+    const baseX = clue.hotspot.x / 100;
+    const baseY = clue.hotspot.y / 100;
+    const az = controls ? controls.getAzimuthalAngle() : 0;
+    const offsetX = Math.sin(az) * 0.08;
+    const x = (baseX + offsetX) * rect.width;
+    const y = baseY * rect.height;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+  });
+}
+
+// ===== 线索发现 =====
+function discoverClue(id) {
+  if (discoveredClues.includes(id)) return;
+  const clue = CLUES.find(c => c.id === id);
+  if (!clue) return;
+
+  discoveredClues.push(id);
+
+  // 更新假说分数
+  for (const [hypoId, points] of Object.entries(clue.hypoEffect)) {
+    const hypo = HYPOTHESES.find(h => h.id === hypoId);
+    if (hypo) {
+      hypo.score += points;
+      hypo.evidence.push(clue.title);
+    }
+  }
+
+  // 标记热点
+  const el = hotspotElements.find(h => h.clue.id === id)?.el;
+  if (el) el.classList.add('discovered');
+
+  // 添加笔记
+  addNotebook(`发现线索：${clue.title}`);
+
+  // 更新 UI
+  updateProgressDots();
+  updateScoreDisplay();
+  switchTab('clues');
+  renderTabContent();
+
+  // 隐藏提示
+  const hint = document.getElementById('viewer-hint');
+  if (hint) hint.style.opacity = '0';
+
+  // 检查是否可提交
+  if (discoveredClues.length >= 4) {
+    document.getElementById('btn-conclude').disabled = false;
+  }
+
+  // 弹出线索详情
+  showClueDialog(clue);
+}
+
+function showClueDialog(clue) {
+  const box = document.getElementById('dialog-box');
+  box.innerHTML = `
+    <h3>${clue.title}</h3>
+    <p><span class="clue-tag ${clue.tag}">${clue.tagLabel}</span></p>
+    <p style="line-height:1.9;margin-top:12px">${clue.text}</p>
+    <div class="dialog-choices">
+      <button class="dialog-choice" onclick="closeDialog()">记录线索，继续调查</button>
+    </div>
+  `;
+  document.getElementById('dialog-overlay').classList.add('active');
+}
+
+// ===== 专家对话 =====
+window.openExpertDialog = function() {
+  if (expertAsked >= EXPERT_DIALOGS.length) {
+    showSimpleDialog('已咨询全部专家', '你已经听取了所有专家的意见。结合线索，做出你的判断吧。');
+    return;
+  }
+  const expert = EXPERT_DIALOGS[expertAsked];
+  const box = document.getElementById('dialog-box');
+  box.innerHTML = `
+    <h3>${expert.avatar} ${expert.speaker}</h3>
+    <p style="line-height:1.9;color:var(--text-dim);margin-bottom:16px;font-style:italic">"${expert.text}"</p>
+    <p style="font-weight:600;margin-bottom:8px">${expert.question}</p>
+    <div class="dialog-choices" id="expert-choices">
+      ${expert.choices.map((c, i) => `<button class="dialog-choice" onclick="answerExpert(${expertAsked},${i})">${c.text}</button>`).join('')}
+    </div>
+  `;
+  document.getElementById('dialog-overlay').classList.add('active');
+};
+
+window.answerExpert = function(expertIdx, choiceIdx) {
+  const expert = EXPERT_DIALOGS[expertIdx];
+  const choice = expert.choices[choiceIdx];
+  const buttons = document.querySelectorAll('#expert-choices .dialog-choice');
+
+  buttons.forEach((btn, i) => {
+    btn.disabled = true;
+    btn.style.cursor = 'default';
+    if (i === choiceIdx) {
+      btn.classList.add(choice.correct ? 'correct' : 'wrong');
+    }
+    if (expert.choices[i].correct && i !== choiceIdx) {
+      btn.classList.add('correct');
+    }
+  });
+
+  if (choice.score) totalScore += choice.score;
+  addNotebook(`咨询${expert.speaker}：${choice.correct ? '获得关键洞察' : '需要进一步思考'}`);
+
+  const feedbackDiv = document.createElement('div');
+  feedbackDiv.style.cssText = 'margin-top:16px;padding:12px;background:var(--panel-light);border-radius:6px;font-size:13px;line-height:1.8;color:var(--text)';
+  feedbackDiv.innerHTML = `<p>${choice.feedback}</p><div class="dialog-choices" style="margin-top:12px"><button class="dialog-choice" onclick="closeDialog()">继续调查</button></div>`;
+  document.getElementById('expert-choices').after(feedbackDiv);
+
+  expertAsked++;
+};
+
+// ===== 考古笔记 =====
+window.openArchaeologistNote = function() {
+  const box = document.getElementById('dialog-box');
+  box.innerHTML = `
+    <h3>📋 三星堆发掘大事记</h3>
+    ${ARCHAEOLOGIST_NOTES.map(n => `
+      <div style="display:flex;gap:12px;margin-bottom:16px">
+        <div style="flex-shrink:0;width:70px;font-size:13px;color:var(--gold);font-weight:600">${n.time}</div>
+        <p style="font-size:13px;line-height:1.8;color:var(--text-dim)">${n.text}</p>
+      </div>
+    `).join('')}
+    <div class="dialog-choices">
+      <button class="dialog-choice" onclick="closeDialog()">关闭</button>
+    </div>
+  `;
+  document.getElementById('dialog-overlay').classList.add('active');
+  addNotebook('查阅了三星堆发掘大事记');
+};
+
+// ===== 提交结论 =====
+window.openConclusion = function() {
+  const box = document.getElementById('dialog-box');
+  box.innerHTML = `
+    <h3>提交你的结论</h3>
+    <p style="margin-bottom:16px;color:var(--text-dim)">根据你收集的线索和专家意见，这张面具最可能代表什么？</p>
+    <div class="dialog-choices">
+      ${HYPOTHESES.map(h => `<button class="dialog-choice" onclick="submitConclusion('${h.id}')">${h.name}：${h.desc.slice(0, 30)}…</button>`).join('')}
+    </div>
+  `;
+  document.getElementById('dialog-overlay').classList.add('active');
+};
+
+window.submitConclusion = function(hypoId) {
+  closeDialog();
+
+  const clueScore = discoveredClues.length * 10;
+  totalScore += clueScore;
+
+  const hypo = HYPOTHESES.find(h => h.id === hypoId);
+  const bestHypo = [...HYPOTHESES].sort((a, b) => b.score - a.score)[0];
+  const isOptimal = hypoId === bestHypo.id;
+  if (isOptimal) totalScore += 20;
+
+  let rank, title;
+  if (totalScore >= 80) { rank = 'S'; title = '首席考古顾问'; }
+  else if (totalScore >= 60) { rank = 'A'; title = '资深研究员'; }
+  else if (totalScore >= 40) { rank = 'B'; title = '实习调查员'; }
+  else { rank = 'C'; title = '好奇的游客'; }
+
+  document.getElementById('ending-rank').textContent = rank;
+  document.getElementById('ending-title').textContent = title;
+  document.getElementById('ending-stats').innerHTML = `
+    <div class="ending-stat"><div class="stat-num">${discoveredClues.length}/6</div><div class="stat-label">发现线索</div></div>
+    <div class="ending-stat"><div class="stat-num">${expertAsked}/2</div><div class="stat-label">咨询专家</div></div>
+    <div class="ending-stat"><div class="stat-num">${totalScore}</div><div class="stat-label">调查评分</div></div>
+  `;
+
+  document.getElementById('ending-summary').innerHTML = `
+    <h4>你的判断：${hypo.name}</h4>
+    <p>${isOptimal ? '你的判断与当前证据最为吻合。' : `有趣的推理。不过根据你收集到的线索，"${bestHypo.name}"可能更有说服力。`}</p>
+    <h4 style="margin-top:20px">真相是？</h4>
+    <p>事实上，三星堆面具的身份至今仍是考古学界未解之谜。没有文字记录，没有确切答案。神灵说、蜀王说、先祖崇拜说各有依据，也各有缺陷。</p>
+    <p>这正是考古学最迷人的地方——三千年前的古蜀人留下了这张沉默的面具，却没有留下任何文字告诉我们它究竟是谁。每一次发掘都在接近真相，但真相本身，或许永远藏在青铜的沉默之中。</p>
+    <p style="margin-top:16px;color:var(--gold)">三星堆遗址仍在发掘中。也许有一天，新的发现会改写一切。</p>
+  `;
+
+  switchScene('scene-ending');
+};
+
+// ===== UI 工具 =====
+function switchScene(id) {
+  document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.info-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.tab === tab);
+  });
+  renderTabContent();
+}
+window.switchTab = switchTab;
+
+function renderTabContent() {
+  const container = document.getElementById('info-content');
+  if (currentTab === 'clues') {
+    if (discoveredClues.length === 0) {
+      container.innerHTML = '<p style="color:var(--text-dim);text-align:center;margin-top:40px;font-size:13px">旋转面具，点击金色光点<br>发现隐藏线索</p>';
+    } else {
+      container.innerHTML = discoveredClues.map(id => {
+        const c = CLUES.find(cl => cl.id === id);
+        return `<div class="clue-card"><span class="clue-tag ${c.tag}">${c.tagLabel}</span><h4>${c.title}</h4><p>${c.text}</p></div>`;
+      }).join('');
+    }
+  } else if (currentTab === 'hypotheses') {
+    const maxScore = Math.max(...HYPOTHESES.map(h => h.score), 1);
+    container.innerHTML = HYPOTHESES.map(h => `
+      <div class="hypothesis-card">
+        <h4><span style="font-size:16px">${h.id === 'god' ? '⚡' : h.id === 'king' ? '👑' : '🦅'}</span> ${h.name}</h4>
+        <p>${h.desc}</p>
+        <div class="hypo-meter"><div class="hypo-meter-fill" style="width:${(h.score / maxScore) * 100}%"></div></div>
+        <div class="hypo-meter-label">支持度 ${h.score} 分</div>
+        ${h.evidence.length ? `<div class="hypo-evidence">支持线索：<span>${h.evidence.join('、')}</span></div>` : ''}
+      </div>
+    `).join('');
+  } else {
+    if (notebookEntries.length === 0) {
+      container.innerHTML = '<p style="color:var(--text-dim);text-align:center;margin-top:40px;font-size:13px">调查记录将显示在这里</p>';
+    } else {
+      container.innerHTML = notebookEntries.map(e => `<div class="notebook-entry"><div class="nb-time">${e.time}</div><p>${e.text}</p></div>`).join('');
+    }
+  }
+  document.getElementById('clue-count').textContent = discoveredClues.length;
+}
+
+function updateProgressDots() {
+  const dots = document.getElementById('progress-dots');
+  dots.innerHTML = CLUES.map((c, i) => {
+    const found = discoveredClues.includes(c.id);
+    const next = !found && i === discoveredClues.length;
+    return `<div class="progress-dot ${found ? 'found' : ''} ${next ? 'current' : ''}"></div>`;
+  }).join('');
+}
+
+function updateScoreDisplay() {
+  document.getElementById('score-display').textContent = `线索 ${discoveredClues.length}/6`;
+}
+
+function addNotebook(text) {
+  const now = new Date();
+  notebookEntries.unshift({ time: `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, text });
+}
+
+window.closeDialog = function() {
+  document.getElementById('dialog-overlay').classList.remove('active');
+};
+
+function showSimpleDialog(title, text) {
+  const box = document.getElementById('dialog-box');
+  box.innerHTML = `<h3>${title}</h3><p>${text}</p><div class="dialog-choices"><button class="dialog-choice" onclick="closeDialog()">关闭</button></div>`;
+  document.getElementById('dialog-overlay').classList.add('active');
+}
+
+window.togglePanel = function() {
+  document.getElementById('info-panel').classList.toggle('collapsed');
+};
+
+// ===== 启动 =====
+window.startGame = function() {
+  switchScene('scene-investigation');
+  initThree();
+  updateProgressDots();
+  renderTabContent();
+};
+
+window.restartGame = function() {
+  discoveredClues = [];
+  totalScore = 0;
+  expertAsked = 0;
+  notebookEntries = [];
+  currentTab = 'clues';
+  HYPOTHESES.forEach(h => { h.score = 0; h.evidence = []; });
+  hotspotElements.forEach(h => h.el.classList.remove('discovered'));
+
+  const hint = document.getElementById('viewer-hint');
+  if (hint) hint.style.opacity = '1';
+  document.getElementById('btn-conclude').disabled = true;
+
+  switchScene('scene-investigation');
+  updateProgressDots();
+  updateScoreDisplay();
+  renderTabContent();
+};
+
+document.getElementById('dialog-overlay').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeDialog();
+});
+</script>
+</body>
+</html>
